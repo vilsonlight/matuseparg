@@ -1299,16 +1299,72 @@
 
         <button type="submit">Saada tellimus</button>
 
-        <p
+        <div
           id="formMessage"
-          class="success-message"
+          class="order-feedback"
           role="status"
           aria-live="polite"
+          tabindex="-1"
+          hidden
         >
-          ✔ Oleme teie tellimuse kätte saanud. Tööpäeviti võtame teiega ühendust
-          1,5 tunni jooksul. Pärast tööpäeva esitatud tellimustele vastame
-          järgmisel tööpäeval.
-        </p>
+          <div id="orderSuccess" hidden>
+            <span class="order-feedback-mark" aria-hidden="true">✓</span>
+
+            <h3>Suur tänu tellimuse eest!</h3>
+
+            <p>Täname Teid usalduse eest, et olete valinud meie teenuse.</p>
+
+            <p>
+              Teie tellimus on edastatud. Vaatame selle üksikasjad hoolikalt üle
+              ning võtame Teiega tööpäeviti tööajal ühendust hiljemalt
+              <strong>1,5 tunni jooksul</strong>, et kinnitada tellimus ja
+              vajadusel täpsustada tarne üksikasjad.
+            </p>
+
+            <p>
+              Väljaspool tööaega esitatud tellimustele vastame järgmisel
+              tööpäeval.
+            </p>
+
+            <div class="order-feedback-contact">
+              <p>
+                <strong>
+                  Kui me ei ole Teiega nimetatud aja jooksul ühendust võtnud,
+                  palume kindlasti helistada.
+                </strong>
+              </p>
+
+              <p>
+                Nii saame veenduda, et Teie tellimus on meieni jõudnud ning
+                selle õigeaegne täitmine ei jää tehnilise tõrke taha.
+              </p>
+
+              <a class="order-feedback-phone" href="tel:+37253423572">
+                53 42 3572
+              </a>
+            </div>
+
+            <p class="order-feedback-signature">
+              Lugupidamisega, Florist Jakobson
+            </p>
+          </div>
+
+          <div id="orderError" hidden>
+            <h3>Tellimuse saatmist ei õnnestunud kinnitada</h3>
+
+            <p id="orderErrorText"></p>
+
+            <p>
+              Teie sisestatud andmed on alles. Palume helistada, et saaksime
+              kontrollida, kas tellimus jõudis meieni, ning vajadusel tellimuse
+              telefoni teel vastu võtta.
+            </p>
+
+            <a class="order-feedback-phone" href="tel:+37253423572">
+              53 42 3572
+            </a>
+          </div>
+        </div>
       </form>
     </section>
 
@@ -1514,49 +1570,105 @@
     </script>
 
     <script>
-      const form = document.querySelector("#orderForm form");
-      const message = document.getElementById("formMessage");
+      (() => {
+        const form = document.querySelector("#orderForm form");
+        const message = document.getElementById("formMessage");
+        const success = document.getElementById("orderSuccess");
+        const failure = document.getElementById("orderError");
+        const errorText = document.getElementById("orderErrorText");
 
-      form.addEventListener("submit", async function (event) {
-        event.preventDefault();
+        const submitButton = form.querySelector('button[type="submit"]');
+        const originalLabel = submitButton.textContent;
 
-        message.style.display = "none";
+        let sending = false;
 
-        uuendaTellimuseKokkuvotet();
-        const formData = new FormData(form);
+        function showMessage(state, text = "") {
+          message.dataset.state = state;
 
-        try {
-          const response = await fetch(form.action, {
-            method: form.method,
-            body: formData,
-            headers: {
-              Accept: "application/json",
-            },
+          success.hidden = state !== "success";
+          failure.hidden = state !== "error";
+
+          errorText.textContent = text;
+          message.hidden = false;
+
+          message.focus({ preventScroll: true });
+
+          message.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+              .matches
+              ? "instant"
+              : "smooth",
+            block: "start",
           });
+        }
 
-          if (response.ok) {
-            message.textContent =
-              "✔ Oleme teie tellimuse kätte saanud. Tööpäeviti võtame teiega ühendust 1,5 tunni jooksul. Pärast tööpäeva esitatud tellimustele vastame järgmisel tööpäeval.";
+        form.addEventListener("submit", async function (event) {
+          event.preventDefault();
 
-            message.style.color = "#1a7f37";
-            message.style.display = "block";
+          if (sending) return;
+
+          sending = true;
+
+          submitButton.disabled = true;
+          submitButton.textContent = "Saadan tellimust…";
+
+          message.hidden = true;
+          success.hidden = true;
+          failure.hidden = true;
+
+          const controller = new AbortController();
+
+          const timer = setTimeout(() => controller.abort(), 30000);
+
+          let failureText =
+            "Hetkel ei saanud me tellimuse edukat edastamist kinnitada.";
+
+          try {
+            uuendaTellimuseKokkuvotet();
+
+            const formData = new FormData(form);
+
+            const response = await fetch(form.action, {
+              method: form.method,
+              body: formData,
+              headers: {
+                Accept: "application/json",
+              },
+              signal: controller.signal,
+              redirect: "error",
+            });
+
+            if (response.status === 429) {
+              failureText = "Tellimuste süsteem on hetkel üle koormatud.";
+            }
+
+            const result = await response.json();
+
+            if (!response.ok || result?.ok !== true) {
+              throw new Error("Formspree ei kinnitanud saatmist");
+            }
 
             form.reset();
 
-            message.scrollIntoView({ behavior: "smooth" });
-          } else {
-            throw new Error("Server error");
+            showMessage("success");
+          } catch (error) {
+            if (error.name === "AbortError") {
+              failureText = "Tellimuse saatmine võttis liiga kaua aega.";
+            }
+
+            console.warn("Tellimuse saatmist ei kinnitatud:", error.message);
+
+            showMessage("error", failureText);
+          } finally {
+            clearTimeout(timer);
+
+            sending = false;
+
+            submitButton.disabled = false;
+            submitButton.textContent = originalLabel;
           }
-        } catch (error) {
-          message.textContent =
-            "❌ Vabandame, tellimuse saatmisel tekkis viga. Palun helistage meile.";
-
-          message.style.color = "red";
-          message.style.display = "block";
-
-          message.scrollIntoView({ behavior: "smooth" });
-        }
-      });
+        });
+      })();
     </script>
 
     <script>
