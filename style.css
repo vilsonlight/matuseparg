@@ -1466,7 +1466,7 @@ section {
   display: grid;
   grid-template-columns: 31% minmax(0, 1fr);
   gap: 16px;
-  align-items: center;
+  align-items: start;
 }
 
 #orderForm .order-calla svg {
@@ -1519,7 +1519,7 @@ section {
   background: transparent;
   color: #46493f;
   font-family: Georgia, serif;
-  font-size: 25px;
+  font-size: 19px;
   font-weight: 400;
   text-decoration: none;
 }
@@ -1529,13 +1529,13 @@ section {
 }
 
 #orderForm .order-thankyou-text .order-feedback-signature {
-  margin: 20px 0 3px;
+  margin: 8px 0 3px;
   font-size: 14px;
   font-style: italic;
 }
 
 #orderForm .order-thankyou-text .order-florist-name {
-  font-size: 23px;
+  font-size: 18px;
   font-style: italic;
   margin: 0;
 }
