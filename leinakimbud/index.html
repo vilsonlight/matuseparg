@@ -1246,53 +1246,97 @@ Arve on lisatud manusena.`;
       arvutaTellimus();
     </script>
 
-    <script>
-      const form = document.querySelector("#orderForm form");
-      const message = document.getElementById("formMessage");
 
-      form.addEventListener("submit", async function (event) {
-        event.preventDefault();
 
-        message.style.display = "none";
 
+<script>
+  (() => {
+    const form = document.querySelector("#orderForm form");
+    const message = document.getElementById("formMessage");
+    const success = document.getElementById("orderSuccess");
+    const failure = document.getElementById("orderError");
+    const errorText = document.getElementById("orderErrorText");
+
+    const submitButton = form.querySelector('button[type="submit"]');
+    const originalLabel = submitButton.textContent;
+
+    let sending = false;
+
+    function showMessage(state, text = "") {
+      message.dataset.state = state;
+
+      success.hidden = state !== "success";
+      failure.hidden = state !== "error";
+
+      errorText.textContent = text;
+      message.hidden = false;
+      message.focus({ preventScroll: true });
+
+      message.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+
+      if (sending) return;
+
+      sending = true;
+      submitButton.disabled = true;
+      submitButton.textContent = "Saadan tellimust…";
+
+      message.hidden = true;
+      success.hidden = true;
+      failure.hidden = true;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30000);
+
+      try {
         koostaKinnituskirjaMustand();
 
         const formData = new FormData(form);
 
-        try {
-          const response = await fetch(form.action, {
-            method: form.method,
-            body: formData,
-            headers: {
-              Accept: "application/json",
-            },
-          });
+        const response = await fetch(form.action, {
+          method: form.method,
+          body: formData,
+          headers: {
+            Accept: "application/json",
+          },
+          signal: controller.signal,
+          redirect: "error",
+        });
 
-          if (response.ok) {
-            message.textContent =
-              "✔ Tere! Oleme teie tellimuse kätte saanud. Võtame teiega ühendust 1,5 tunni jooksul, et tellimus kinnitada.";
+        const result = await response.json();
 
-            message.style.color = "#1a7f37";
-            message.style.display = "block";
-
-            form.reset();
-            arvutaTellimus();
-
-            message.scrollIntoView({ behavior: "smooth" });
-          } else {
-            throw new Error("Server error");
-          }
-        } catch (error) {
-          message.textContent =
-            "❌ Vabandame, tellimuse saatmisel tekkis viga. Palun helistage meile.";
-
-          message.style.color = "red";
-          message.style.display = "block";
-
-          message.scrollIntoView({ behavior: "smooth" });
+        if (!response.ok || result?.ok !== true) {
+          throw new Error("Tellimuse saatmist ei kinnitatud");
         }
-      });
-    </script>
+
+        form.reset();
+        arvutaTellimus();
+        document.getElementById("kinnituskirjaMustand").value = "";
+
+        showMessage("success");
+
+      } catch (error) {
+        showMessage(
+          "error",
+          "Hetkel ei saanud me tellimuse edukat edastamist kinnitada."
+        );
+      } finally {
+        clearTimeout(timer);
+        sending = false;
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+      }
+    });
+  })();
+</script>
+
+
 
     <script>
       document.addEventListener("DOMContentLoaded", function () {
@@ -1319,6 +1363,8 @@ Arve on lisatud manusena.`;
         dateInput.min = localToday;
       }
     </script>
+
+
 
     <script>
       const aadressInput = document.getElementById("address");
@@ -1357,6 +1403,8 @@ Arve on lisatud manusena.`;
         });
       });
     </script>
+
+
 
     <script>
       const filterButtons = document.querySelectorAll(".price-filter-btn");
