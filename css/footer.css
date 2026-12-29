@@ -33,3 +33,20 @@
 .mp-footer a:focus-visible{outline:2px solid #444;outline-offset:3px}
 
 .mp-footer .noah-art .sea-fill{fill:#edf1f3;stroke:none}
+
+/* Väike Noa laev */
+.mp-footer .noah-art .ark-mark {
+  fill: none;
+  stroke: #8c9fa8;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mp-ark-rock 9s ease-in-out infinite;
+}
+
+@keyframes mp-ark-rock {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(5px) rotate(1deg); }
+}
